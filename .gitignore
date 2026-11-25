@@ -1,0 +1,16 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# generated data (rebuild with: uv run oa build-truth && uv run oa make-clients)
+data/raw/
+data/truth/
+data/clients/
+outputs/
+
+.DS_Store

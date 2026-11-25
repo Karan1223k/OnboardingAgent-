@@ -1,0 +1,42 @@
+# Progress
+
+Any new session should read this file first.
+
+## Chunk 1: Foundation ✅ (2026-11-25)
+
+Built:
+- [x] Project setup: Python 3.12, uv, git, `config.yaml`, `oa` command
+- [x] Target schema: `config/schema.yaml` (customers 8 fields, orders 6 fields)
+- [x] Clean truth pool from UCI Online Retail II + Faker: 5,916 customers, 44,766 orders
+- [x] Messifier: 20 damages over 4 levels; 25 clients (10 dev, 15 test), ~1,000 customers + ~5,000 orders each, with answer keys
+- [x] Helper library (`cleaners.py`)
+- [x] Profiler
+- [x] Validator (9 kinds of checks)
+- [x] Cleaning engine + baseline (no AI) + oracle (answer key)
+- [x] Scoring: mapping, row match, value accuracy, cell accuracy, silent errors, blanks, duplicates
+- [x] 62 tests passing
+- [x] Docs 00–04
+
+Results: the oracle scores 100% everywhere. The baseline on test clients: mapping 65.7%, cell accuracy 34.1%, silent errors 4.4%.
+
+Decisions made along the way:
+- Order amounts are stored as `amount` + `currency` (GBP/EUR/USD), not "amount_usd".
+- Names are stored in Title Case, so case damage can always be undone.
+- 2-digit years: 00–30 → 2000s, 31–99 → 1900s (birth years 1940–2006 in the truth).
+- Every L4 client gets all four traps. "Decimal comma" appears only in test clients (dev L4 clients use cents, which can't be combined with it). This is kept on purpose as one unseen-style check.
+- Added `row_match` and `value_acc` metrics: the baseline often can't find the id column, which zeroes a whole table and hid every other result.
+- The baseline matches column names by spelling only (no synonym list), so that it's a true "no understanding" bar.
+
+## Chunk 2: Brain (next)
+
+- [ ] AI wrapper: one interface, three backends: mock (tests), Gemini (key in `.env`), Ollama (local)
+- [ ] Mapper: profile + schema → mapping with confidence and questions
+- [ ] Code writer: AI writes the cleaning code using the helper library
+- [ ] Sandbox: subprocess, time limit, no network, works on a copy
+- [ ] Repair loop: validator errors → AI → new code (max 3)
+- [ ] Simulated human: answers questions from the answer key's `conventions` (for scoring)
+- [ ] Scoring: baseline vs AI one-shot vs full agent; escalations and injection resistance
+
+## Chunk 3: Product (later)
+
+- [ ] Review screen, load, recipes, reports, Docker (Docker is not installed yet)

@@ -1,0 +1,20 @@
+# OnboardingAgent settings. Paths are relative to the project folder.
+paths:
+  raw_zip: data/raw/online_retail_ii.zip
+  raw_xlsx: data/raw/online_retail_II.xlsx
+  raw_csv: data/raw/online_retail_ii.csv      # cached copy of the Excel file (much faster to read)
+  truth_dir: data/truth                       # clean "pool" of customers + orders
+  clients_dir: data/clients                   # the 25 messy clients + answer keys
+  outputs_dir: outputs                        # what each system (baseline, agent...) produced
+  schema: config/schema.yaml
+
+dataset_url: https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip
+
+seed: 42                                      # same seed -> exactly the same files every time
+
+clients:
+  customers_per_client: 1000
+  orders_per_client: 5000
+  # how many clients of each difficulty level go in each split
+  dev:  {L1: 2, L2: 3, L3: 3, L4: 2}          # 10 clients: we study these while building
+  test: {L1: 3, L2: 4, L3: 4, L4: 4}          # 15 clients: untouched until the final score

@@ -1,0 +1,32 @@
+# The TARGET format: what clean data must look like on "our platform".
+# The validator checks cleaned data against this file, and in Chunk 2 the AI reads it too.
+#
+# Field types:
+#   id       prefix + digits, e.g. C12346          name     Title Case, e.g. "Priya Shah"
+#   email    lower case, valid address             phone    international E.164, e.g. +447700900123
+#   date     ISO, YYYY-MM-DD                        country  2-letter ISO code, e.g. GB
+#   bool     True / False                           money    number with 2 decimals, e.g. 1234.50
+#   category one of `allowed`
+
+tables:
+  customers:
+    primary_key: customer_id
+    fields:
+      customer_id:      {type: id, prefix: C, required: true, unique: true}
+      full_name:        {type: name, required: true}
+      email:            {type: email, required: false}
+      phone:            {type: phone, required: false}
+      date_of_birth:    {type: date, required: false, min: "1930-01-01", max: "2008-12-31"}
+      country_code:     {type: country, required: true}
+      signup_date:      {type: date, required: true, min: "2009-01-01", max: "2012-12-31"}
+      marketing_opt_in: {type: bool, required: true}
+
+  orders:
+    primary_key: order_id
+    fields:
+      order_id:    {type: id, prefix: O, required: true, unique: true}
+      customer_id: {type: id, prefix: C, required: true, references: customers.customer_id}
+      order_date:  {type: date, required: true, min: "2009-01-01", max: "2012-12-31"}
+      amount:      {type: money, required: true, min: 0, max: 1000000}
+      currency:    {type: category, required: true, allowed: [GBP, EUR, USD]}
+      status:      {type: category, required: true, allowed: [completed, cancelled]}
