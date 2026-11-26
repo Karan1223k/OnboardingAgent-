@@ -43,18 +43,28 @@ def cmd_validate(args):
     print(validate(tables, load_schema(), acc).to_text())
 
 
+def _clients(args):
+    dirs = client_dirs(args.split)
+    if args.clients:
+        wanted = {f"client_{int(c):02d}" for c in args.clients.split(",")}
+        dirs = [d for d in dirs if d.name in wanted]
+    return dirs
+
+
 def cmd_run(args):
     from onboarding_agent.systems import run_system
-    root = run_system(args.system, client_dirs(args.split))
+    root = run_system(args.system, _clients(args), backend=args.ai, workers=args.workers, resume=args.resume)
     print(f"{args.system}: outputs written to {root}")
 
 
 def cmd_score(args):
     from onboarding_agent.scoring import score_system
-    _, table = score_system(args.system, client_dirs(args.split))
-    print(f"Scores for {args.system} ({args.split}); percentages:\n")
+    from onboarding_agent.systems import output_name
+    name = output_name(args.system, args.ai)
+    _, table = score_system(name, _clients(args))
+    print(f"Scores for {name} ({args.split}); percentages:\n")
     print(table.to_string(index=False))
-    print(f"\nSaved to {path('outputs_dir') / 'scores' / (args.system + '.md')}")
+    print(f"\nSaved to {path('outputs_dir') / 'scores' / (name + '.md')}")
 
 
 def main():
@@ -73,8 +83,13 @@ def main():
     p.set_defaults(fn=cmd_validate)
     for name, fn, helptext in [("run", cmd_run, "run a system on the clients"), ("score", cmd_score, "score a system")]:
         p = sub.add_parser(name, help=helptext)
-        p.add_argument("system", choices=["baseline", "oracle"])
+        p.add_argument("system", choices=["baseline", "oracle", "ai_one_shot", "agent"])
         p.add_argument("--split", default="dev", choices=["dev", "test", "all"])
+        p.add_argument("--ai", default=None, choices=["gemini", "ollama", "mock"],
+                       help="AI backend for ai_one_shot/agent (default: config.yaml)")
+        p.add_argument("--clients", default="", help="only these clients, e.g. 1,8")
+        p.add_argument("--workers", type=int, default=1, help="AI systems: clients processed at the same time")
+        p.add_argument("--resume", action="store_true", help="AI systems: skip clients already finished")
         p.set_defaults(fn=fn)
     args = ap.parse_args()
     args.fn(args)

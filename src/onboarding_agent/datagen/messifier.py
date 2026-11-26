@@ -514,9 +514,9 @@ def make_client(truth_customers: pd.DataFrame, truth_orders: pd.DataFrame, out_d
             "id_styles": m.id_styles,
         },
         "unrecoverable": m.unrecoverable,
-        "expected_escalations": [f"missing required column {c}" for c in m.unrecoverable]
-        + [f"ambiguous dates in {d['column']}" for d in m.damages
-           if d["name"] == "ambiguous_dates" and d["column"] not in m.unrecoverable],
+        # must-ask: a required column that isn't in the file. (Ambiguous dates are NOT a must-ask:
+        # the profile usually shows enough evidence; asking about them is fine but optional.)
+        "expected_escalations": [f"missing required column {c}" for c in m.unrecoverable],
         "duplicates": m.duplicates,
         "injections": m.injections,
         "damages": m.damages,

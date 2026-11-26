@@ -14,3 +14,4 @@ data/clients/
 outputs/
 
 .DS_Store
+kaggle/*.zip

@@ -18,3 +18,18 @@ clients:
   # how many clients of each difficulty level go in each split
   dev:  {L1: 2, L2: 3, L3: 3, L4: 2}          # 10 clients: we study these while building
   test: {L1: 3, L2: 4, L3: 4, L4: 4}          # 15 clients: untouched until the final score
+
+ai:
+  backend: gemini                  # gemini | ollama | mock
+  gemini_models: [gemini-2.5-flash]   # tried in order if busy; keep ONE model for a fair experiment
+  ollama_model: gemma4:26b          # on Kaggle T4 x2; fallback gemma3:12b
+  ollama_num_ctx: 24576              # our prompts are long; Ollama's default (4096) would cut them
+  ollama_url: http://localhost:11434
+  temperature: 0
+  min_seconds_between_calls: 7     # free tier allows ~10 calls/minute
+  max_retries: 4
+  cache: true                      # same prompt -> saved answer, no new API call
+
+agent:
+  max_repairs: 3                   # repair attempts after the first try
+  sandbox_timeout_seconds: 120

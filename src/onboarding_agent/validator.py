@@ -122,7 +122,10 @@ def _as_strings(df: pd.DataFrame) -> pd.DataFrame:
     return out.astype(object).where(out.notna(), "").astype(str)
 
 
-def validate(tables: dict[str, pd.DataFrame], schema: dict, accounting: dict | None = None) -> Report:
+def validate(tables: dict[str, pd.DataFrame], schema: dict, accounting: dict | None = None,
+             waivers: set[str] | None = None) -> Report:
+    """`waivers`: fields like "orders.status" that a human confirmed the client didn't send.
+    Their 'required' / 'missing_column' errors become warnings ("accepted gap")."""
     report = Report()
     tables = {t: _as_strings(df) for t, df in tables.items()}
 
@@ -194,4 +197,8 @@ def validate(tables: dict[str, pd.DataFrame], schema: dict, accounting: dict | N
             report.issues.append(Issue(tname, "*", "row_accounting", abs(acc["rows_in"] - acc["rows_out"] - dropped),
                                        message=f"rows in {acc['rows_in']} != rows out {acc['rows_out']} "
                                                f"+ dropped {dropped}: rows disappeared without a reason"))
+    for i in report.issues:
+        if f"{i.table}.{i.column}" in (waivers or set()) and i.check in ("required", "missing_column"):
+            i.severity = "warning"
+            i.message += " (accepted gap: confirmed by a human)"
     return report

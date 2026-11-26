@@ -84,10 +84,54 @@ def _save(out_dir: Path, clean: dict, accounting: dict, mapping: dict) -> None:
 
 
 SYSTEMS = {"baseline": run_baseline, "oracle": run_oracle}
+AI_SYSTEMS = {"ai_one_shot": "one_shot", "agent": "agent"}
 
 
-def run_system(name: str, client_dirs: list[Path]) -> Path:
-    root = path("outputs_dir") / name
+def output_name(system: str, backend: str | None = None) -> str:
+    """Folder under outputs/. AI systems get one folder per model: agent_gemini, agent_gemma4-26b, agent_mock."""
+    if system not in AI_SYSTEMS:
+        return system
+    from onboarding_agent.ai.llm import default_backend, ollama_model
+    backend = backend or default_backend()
+    if backend == "ollama":
+        backend = ollama_model().split("/")[-1].replace(":", "-")
+    return f"{system}_{backend}"
+
+
+def run_system(name: str, client_dirs: list[Path], backend: str | None = None, verbose: bool = True,
+               workers: int = 1, resume: bool = False) -> Path:
+    """Run a system on clients. AI systems can run several clients at once (`workers`).
+    `resume`: skip clients that already finished (anything except an AI error)."""
+    root = path("outputs_dir") / output_name(name, backend)
+    if name not in AI_SYSTEMS:
+        for d in client_dirs:
+            SYSTEMS[name](d, root / d.name)
+        return root
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    from onboarding_agent.ai.agent import run_ai
+    from onboarding_agent.ai.llm import make_llm
+    from onboarding_agent.ai.prompts import PROMPT_VERSION
+
+    todo = []
     for d in client_dirs:
-        SYSTEMS[name](d, root / d.name)
+        log_file = root / d.name / "run_log.json"
+        if resume and log_file.exists():
+            log = read_json(log_file)
+            if log["status"] != "ai_error" and log.get("prompt_version") == PROMPT_VERSION:
+                continue
+        todo.append(d)
+
+    def one(d):
+        log = run_ai(d, root / d.name, make_llm(backend), AI_SYSTEMS[name])
+        if verbose:
+            u = log["usage"]
+            print(f"  {d.name}: {log['status']:17s} attempts={log.get('attempts', 0)} "
+                  f"questions={log.get('questions', 0)} ai_calls={u['api_calls']} {log['seconds']}s"
+                  + (f"  {log['error'][:120]}" if log.get("error") else ""), flush=True)
+        return log
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        list(pool.map(one, todo))
     return root
