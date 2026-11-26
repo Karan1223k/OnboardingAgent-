@@ -16,6 +16,7 @@ Kaggle's free GPUs (2 × T4, 16 GB each) is free, has no request limit, and runs
 4. When done: open the version → **Output** → download `results_*.zip` → unzip it into the project folder.
 
 ## If something goes wrong
+- The **smoke test** cell runs one client first. If it says FAILED, stop and send its output for debugging.
 - `ollama ps` in the warm-up cell doesn't show `100% GPU`: the model didn't fit in GPU memory and is running slowly
   on the CPU. Set `MODEL = "gemma3:12b"` and run again.
 - The run stopped halfway (Kaggle sessions last up to 12 h): run again. `--resume` skips clients that already finished.

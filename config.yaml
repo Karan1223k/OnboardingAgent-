@@ -25,6 +25,8 @@ ai:
   ollama_model: gemma4:26b          # on Kaggle T4 x2; fallback gemma3:12b
   ollama_num_ctx: 24576              # our prompts are long; Ollama's default (4096) would cut them
   ollama_url: http://localhost:11434
+  ollama_max_output_tokens: 8192    # hard cap per answer (a plan is ~1.5k tokens, code ~3k)
+  ollama_json_mode: false           # Ollama's JSON mode caused endless output on Kaggle run 1
   temperature: 0
   min_seconds_between_calls: 7     # free tier allows ~10 calls/minute
   max_retries: 4

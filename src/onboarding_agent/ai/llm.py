@@ -60,6 +60,12 @@ class LLM:
             cache_file.write_text(json.dumps({"model": model, "prompt_tokens": p_tok, "output_tokens": o_tok, "text": text}))
         return text
 
+    def forget(self, prompt: str, *, json_mode: bool = False) -> None:
+        """Remove a cached answer (used when the answer turned out to be unusable)."""
+        model_id = ollama_model() if self.name == "ollama" else self.name
+        key = hashlib.sha256(f"{model_id}\n{json_mode}\n{prompt}".encode()).hexdigest()[:24]
+        (path("outputs_dir") / ".ai_cache" / f"{key}.json").unlink(missing_ok=True)
+
     def _call(self, prompt, *, json_mode, context, task):  # pragma: no cover - implemented by backends
         raise NotImplementedError
 
@@ -145,20 +151,38 @@ class OllamaLLM(LLM):
         cfg = load_config()["ai"]
         model = ollama_model()
         url = os.environ.get("OA_OLLAMA_URL", cfg["ollama_url"])
-        body = {"model": model, "stream": False, "keep_alive": "60m",
-                "options": {"temperature": cfg["temperature"], "num_ctx": cfg.get("ollama_num_ctx", 24576)},
+        # Lessons from the first Kaggle run (every call ran until the context was full, no JSON):
+        #  - think=False: Gemma 4 is a "thinking" model; without this it can reason for 20k+ tokens.
+        #  - no format="json": Ollama's JSON mode can make models emit endless whitespace;
+        #    extract_json() already finds the JSON in plain text.
+        #  - num_predict: hard cap on answer length, so a runaway answer fails in minutes, not 25.
+        body = {"model": model, "stream": False, "keep_alive": "60m", "think": False,
+                "options": {"temperature": cfg["temperature"], "num_ctx": cfg.get("ollama_num_ctx", 24576),
+                            "num_predict": cfg.get("ollama_max_output_tokens", 8192)},
                 "messages": [{"role": "user", "content": prompt}]}
-        if json_mode:
+        if json_mode and cfg.get("ollama_json_mode", False):
             body["format"] = "json"
         last = None
         for attempt in range(cfg["max_retries"]):
             try:
                 r = _post(url + "/api/chat", body, {}, timeout=1800)
-                return r["message"]["content"], model, r.get("prompt_eval_count", 0), r.get("eval_count", 0)
             except urllib.error.HTTPError as e:
-                last = f"Ollama HTTP {e.code}: {e.read().decode()[:200]}"
+                msg = e.read().decode()[:200]
+                if e.code == 400 and "think" in msg and "think" in body:
+                    body.pop("think")                  # model without a thinking switch: just leave it out
+                    continue
+                last = f"Ollama HTTP {e.code}: {msg}"
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
                 last = f"Ollama not reachable at {url}: {e}"
+            else:
+                msg = r.get("message", {})
+                text = msg.get("content", "")
+                if r.get("done_reason") == "length":
+                    raise AIError(f"answer cut off at the length limit ({r.get('eval_count')} tokens); "
+                                  f"starts: {text[:200]!r}")
+                if not text.strip():
+                    raise AIError(f"empty answer (thinking: {len(msg.get('thinking') or '')} chars)")
+                return text, model, r.get("prompt_eval_count", 0), r.get("eval_count", 0)
             time.sleep(5 * (attempt + 1))
         raise AIError(last)
 

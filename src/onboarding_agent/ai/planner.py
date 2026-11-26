@@ -112,8 +112,13 @@ def make_plan(llm: LLM, messy: dict, schema: dict) -> tuple[dict, list[str]]:
     try:
         raw = extract_json(text)
     except (json.JSONDecodeError, AIError):
+        llm.forget(prompt, json_mode=True)     # never keep an unusable answer in the cache
         # one retry, telling the model what went wrong
         text = llm.complete(prompt + "\n\nYour previous answer was not valid JSON. Return ONLY the JSON object.",
                             task="plan", json_mode=True, context=context)
-        raw = extract_json(text)
+        try:
+            raw = extract_json(text)
+        except (json.JSONDecodeError, AIError):
+            llm.forget(prompt + "\n\nYour previous answer was not valid JSON. Return ONLY the JSON object.", json_mode=True)
+            raise AIError(f"AI answer contained no valid JSON object; starts: {text[:200]!r}")
     return parse_plan(raw, schema, messy)

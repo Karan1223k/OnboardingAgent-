@@ -174,3 +174,35 @@ def test_crash_message_points_at_the_ai_code():
     code = "import pandas as pd\ndef clean(tables):\n    x = 1\n    return pd.Series(['a']) < 5\n"
     r = run_code(code, messy)
     assert not r.ok and "TypeError" in r.error and "line 4" in r.error
+
+
+# --- Kaggle run 1 lesson: a runaway answer must fail fast and never be cached ---------------
+
+def test_ollama_cut_off_answer_is_an_error_and_not_cached(monkeypatch, tmp_path):
+    import pytest
+    from onboarding_agent.ai import llm as L
+    monkeypatch.setattr(L, "path", lambda name: tmp_path)
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    sent = []
+    def fake_post(url, body, headers, timeout=0):
+        sent.append(body)
+        return {"message": {"content": "   \n\n   "}, "done_reason": "length", "eval_count": 8192}
+    monkeypatch.setattr(L, "_post", fake_post)
+    o = L.OllamaLLM(use_cache=True)
+    with pytest.raises(L.AIError, match="cut off"):
+        o.complete("plan this", task="plan", json_mode=True)
+    assert sent[0]["think"] is False and "format" not in sent[0]
+    assert sent[0]["options"]["num_predict"] > 0
+    assert not list(tmp_path.rglob("*.json"))          # nothing cached
+
+
+def test_unusable_plan_answer_is_removed_from_cache(monkeypatch, tmp_path):
+    import pytest
+    from onboarding_agent.ai import llm as L
+    from onboarding_agent.ai.planner import make_plan
+    monkeypatch.setattr(L, "path", lambda name: tmp_path)
+    m = L.MockLLM(handlers={"plan": ["no json here", "still none"]}, use_cache=True)
+    with pytest.raises(L.AIError):
+        make_plan(m, {"customers": __import__("pandas").DataFrame(), "orders": __import__("pandas").DataFrame()},
+                  {"tables": {}})
+    assert not list(tmp_path.rglob("*.json"))

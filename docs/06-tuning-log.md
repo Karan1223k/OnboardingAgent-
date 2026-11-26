@@ -32,3 +32,21 @@ The final run uses **gemma4:26b** (open model, via Ollama on a free Kaggle GPU) 
 allows only 20 requests a day per model, and no paid tier was used. So the prompt was tuned on Gemini's
 mistakes and evaluated on Gemma. Most fixes are model-independent (the validator, sandbox messages, explicit
 rules), but Gemma may have blind spots we never saw on dev.
+
+## Kaggle run 1 failed: an infrastructure bug, not an AI bug (2026-11-27)
+
+**What happened:** all 25 clients ended with `ai_error: AI answer contained no JSON object`, after about 25 minutes each.
+**Clue:** each client used 49,148 tokens over 2 calls, about 24,574 per call, which is almost exactly the context size (24,576).
+The prompt is only ~2,000 tokens, so Gemma **kept writing until the context was full** and never closed its JSON.
+**A second bug:** the broken answer was **cached**, so ai_one_shot reused it (`ai_calls=0`) and failed in 3 seconds.
+
+| Fix | Where |
+|---|---|
+| `think: false`, so Gemma 4 (a "thinking" model) doesn't reason for thousands of tokens | `llm.py` (Ollama) |
+| No Ollama `format: json` (a known cause of endless output); `extract_json` finds the JSON in plain text | `llm.py`, `config.yaml` |
+| `num_predict: 8192` caps the answer length; a cut-off answer is an error | `llm.py` |
+| Unusable answers are never cached | `llm.py`, `planner.py` |
+| Notebook runs **one client first** and stops if it fails | Kaggle notebook |
+
+**Interview takeaway:** the cost metrics (tokens = the context size) diagnosed the bug without reading a single
+answer. And the smoke test is cheap insurance: fail in 5 minutes, not after 3 GPU hours.
