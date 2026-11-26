@@ -93,10 +93,12 @@ try:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     result = mod.clean(tables)
-except Exception:
-    tb = traceback.format_exc()
-    lines = [l for l in tb.splitlines() if "ai_code.py" in l or not l.startswith("  File")]
-    fail("runtime", "\n".join(lines[-12:]))
+except Exception as e:
+    # show the AI's OWN lines (not pandas internals) and the actual error
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename.endswith("ai_code.py")]
+    where = "\n".join(f"  line {f.lineno}, in {f.name}: {f.line}" for f in frames[-4:])
+    what = "".join(traceback.format_exception_only(type(e), e)).strip()
+    fail("runtime", f"{what}\nWhere (your code):\n{where or '  (inside clean)'}")
 if not (isinstance(result, tuple) and len(result) == 2 and isinstance(result[0], dict)):
     fail("contract", "clean() must return (out, report) where out is a dict of DataFrames")
 out, report = result

@@ -67,6 +67,26 @@ def cmd_score(args):
     print(f"\nSaved to {path('outputs_dir') / 'scores' / (name + '.md')}")
 
 
+def cmd_onboard(args):
+    from onboarding_agent.product import onboard
+    onboard(Path(args.folder), args.client, backend=args.ai, auto_approve=args.yes)
+
+
+def cmd_monthly(args):
+    from onboarding_agent.product import monthly
+    monthly(Path(args.folder), args.client, auto_approve=args.yes)
+
+
+def cmd_next_month(args):
+    from onboarding_agent.datagen.messifier import make_next_month
+    from onboarding_agent.datagen.truth import load_truth
+    for c in args.clients.split(","):
+        cid = f"client_{int(c):02d}"
+        out = path("clients_dir").parent / "next_month" / (cid + ("_drift" if args.drift else ""))
+        make_next_month(*load_truth(), path("clients_dir") / cid, out, drift=args.drift)
+        print(f"next month for {cid} -> {out}")
+
+
 def main():
     ap = argparse.ArgumentParser(prog="oa", description="OnboardingAgent")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -91,6 +111,21 @@ def main():
         p.add_argument("--workers", type=int, default=1, help="AI systems: clients processed at the same time")
         p.add_argument("--resume", action="store_true", help="AI systems: skip clients already finished")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("onboard", help="onboard a client's files: AI agent, your answers, approval, load")
+    p.add_argument("folder", help="folder with customers.csv and orders.csv")
+    p.add_argument("--client", required=True)
+    p.add_argument("--ai", default=None, choices=["gemini", "ollama", "mock"])
+    p.add_argument("--yes", action="store_true", help="approve automatically if the checks pass")
+    p.set_defaults(fn=cmd_onboard)
+    p = sub.add_parser("monthly", help="clean a new file from a known client with its saved recipe (no AI)")
+    p.add_argument("folder")
+    p.add_argument("--client", required=True)
+    p.add_argument("--yes", action="store_true")
+    p.set_defaults(fn=cmd_monthly)
+    p = sub.add_parser("make-next-month", help="make next month's files for some clients (to test recipes)")
+    p.add_argument("clients", help="e.g. 8,12")
+    p.add_argument("--drift", action="store_true", help="the client also renamed a column")
+    p.set_defaults(fn=cmd_next_month)
     args = ap.parse_args()
     args.fn(args)
 

@@ -27,16 +27,24 @@ Decisions made along the way:
 - Added `row_match` and `value_acc` metrics: the baseline often can't find the id column, which zeroes a whole table and hid every other result.
 - The baseline matches column names by spelling only (no synonym list), so that it's a true "no understanding" bar.
 
-## Chunk 2: Brain (next)
+## Chunk 2: Brain ✅ built (2026-11-26) · final run pending
 
-- [ ] AI wrapper: one interface, three backends: mock (tests), Gemini (key in `.env`), Ollama (local)
-- [ ] Mapper: profile + schema → mapping with confidence and questions
-- [ ] Code writer: AI writes the cleaning code using the helper library
-- [ ] Sandbox: subprocess, time limit, no network, works on a copy
-- [ ] Repair loop: validator errors → AI → new code (max 3)
-- [ ] Simulated human: answers questions from the answer key's `conventions` (for scoring)
-- [ ] Scoring: baseline vs AI one-shot vs full agent; escalations and injection resistance
+- [x] AI wrapper: Gemini, Ollama, mock; retries, model fallback, cache, usage tracking
+- [x] Planner (+ `parse_plan` checks), simulated human, code writer, repair loop (max 3)
+- [x] Sandbox: static check, isolated process with no secrets, macOS sandbox-exec / Linux unshare
+- [x] Metrics: passed, attempts, questions, asked_missing, invented, inj_obeyed, cost
+- [x] Prompt v2 from dev failures (docs/06-tuning-log.md); validator now fails empty output / mass drops
+- [ ] **Final run: Kaggle, gemma4:26b, dev + test, both AI systems** → then write the results (docs/08)
 
-## Chunk 3: Product (later)
+Decisions: no paid API (the user's choice). Gemini free tier = 20 requests/day/model, so the final run uses Gemma 4 on Kaggle.
+The client files were regenerated once (style vs row randomness split, for recipes); the old partial Gemini runs
+are archived in outputs/archive (on the earlier files).
 
-- [ ] Review screen, load, recipes, reports, Docker (Docker is not installed yet)
+## Chunk 3: Product ✅ built (2026-11-26)
+
+- [x] `oa onboard` (terminal Q&A, report, approve, load, recipe), `oa monthly` (recipe + drift check, 0 AI calls)
+- [x] HTML report, SQLite loader (all or nothing), next-month generator (`--drift`)
+- [x] Dockerfile (not tested: Docker isn't installed)
+- [ ] A real `oa onboard` demo with an AI (needs Gemini quota or the Kaggle model)
+
+79 tests passing.

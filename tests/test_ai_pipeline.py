@@ -167,3 +167,10 @@ def test_bad_ai_json_is_retried(client, tmp_path):
                             "repair": mock_brain.repair})
     log = run_ai(client, tmp_path / "out", llm, "one_shot")
     assert log["status"] != "ai_error" and log["usage"]["calls"] == 3
+
+
+def test_crash_message_points_at_the_ai_code():
+    messy = {"customers": pd.DataFrame({"a": ["1"]}), "orders": pd.DataFrame({"b": ["2"]})}
+    code = "import pandas as pd\ndef clean(tables):\n    x = 1\n    return pd.Series(['a']) < 5\n"
+    r = run_code(code, messy)
+    assert not r.ok and "TypeError" in r.error and "line 4" in r.error

@@ -62,3 +62,30 @@ class SimulatedHuman:
         else:
             answer = "I can't answer that one. Use what the data shows, and flag anything you're unsure of."
         return {"id": q.get("id"), "question": q.get("question"), "target": target, "answer": answer, "waive": waive}
+
+
+class TerminalHuman:
+    """A real person answering the agent's questions at the terminal (used by `oa onboard`)."""
+
+    def __init__(self, ask=input, say=print):
+        self.say = say
+
+        def safe_ask(prompt):
+            try:
+                return ask(prompt)
+            except EOFError:          # no terminal input available: treat as "no answer"
+                return ""
+        self.ask = safe_ask
+
+    def answer(self, q: dict) -> dict:
+        self.say(f"\n❓ {q.get('question')}")
+        if q.get("why"):
+            self.say(f"   (why the agent asks: {q['why']})")
+        text = self.ask("   Your answer (Enter = I don't know): ").strip() or \
+            "I don't know. Use what the data shows, and flag anything you're unsure of."
+        waive = None
+        if q.get("type") == "missing_field" and q.get("target"):
+            if self.ask(f"   Accept that {q['target']} is missing for this load? [y/N] ").strip().lower() == "y":
+                waive = q["target"]
+        return {"id": q.get("id"), "question": q.get("question"), "target": q.get("target"),
+                "answer": text, "waive": waive}

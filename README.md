@@ -11,8 +11,8 @@ fixes its own mistakes, and asks a human only about real doubts.
 | Chunk | What | Status |
 |---|---|---|
 | 1. Foundation | schema, fake clients + answer keys, profiler, validator, helper library, no-AI baseline, scoring | ✅ done |
-| 2. Brain | AI mapping + code writing, sandbox, repair loop, 3-way scoring | next |
-| 3. Product | review screen, loading, recipes, reports, Docker | later |
+| 2. Brain | AI planning + code writing, sandbox, repair loop, 3-way scoring | ✅ built · final run on Kaggle (Gemma 4) pending |
+| 3. Product | `oa onboard` / `oa monthly`, HTML report, SQLite loading, recipes + drift check, Docker | ✅ built |
 
 Details and decisions are in [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -28,8 +28,14 @@ uv run oa profile data/clients/client_08/customers.csv   # see what the AI will 
 uv run oa run baseline --split all        # clean every client with the no-AI baseline
 uv run oa score baseline --split all      # score it against the answer keys
 uv run oa validate outputs/baseline/client_08            # what's wrong with one output
-uv run pytest                             # 62 tests, ~1 s
+uv run pytest                             # 79 tests, ~10 s
+
+# the AI agent (Chunk 2) and the product (Chunk 3)
+uv run oa run agent --ai mock --split dev # whole pipeline offline with the mock AI (free)
+uv run oa onboard data/clients/client_08 --client acme --ai gemini   # answer its questions, approve, load
+uv run oa make-next-month 8 && uv run oa monthly data/next_month/client_08 --client acme   # recipe, 0 AI calls
 ```
+Running the full experiment on a free GPU: [kaggle/README.md](kaggle/README.md).
 
 ## Results so far (no AI yet)
 
@@ -55,8 +61,12 @@ src/onboarding_agent/
   cli.py                    the `oa` command
   datagen/truth.py          real UCI data + fake personal details -> clean pool
   datagen/messifier.py      damage the data on purpose + write answer keys
-tests/                      62 tests
+  ai/                       llm (Gemini/Ollama/mock), planner, coder, sandbox, human, agent, prompts
+  product.py report.py loader.py recipes.py    onboard / monthly, HTML report, SQLite, recipes
+kaggle/                     notebook + bundle script for the free-GPU run
+tests/                      79 tests
 docs/                       00 overview · 01 data · 02 helpers+profiler · 03 validator · 04 scoring
+                            05 AI agent · 06 tuning log · 07 product
 data/, outputs/             generated (not in git); rebuild with the commands above
 ```
 

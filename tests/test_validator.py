@@ -50,3 +50,20 @@ def test_missing_column_and_row_accounting(pool):
     found = _checks(validate(t, load_schema(), acc))
     assert ("orders", "status", "missing_column") in found
     assert ("orders", "*", "row_accounting") in found       # 6 rows vanished without a reason
+
+
+def test_dropping_everything_or_too_much_fails(pool):
+    """Lesson from dev client_04: the AI 'passed' by dropping every row, with a reason for each."""
+    c, o = pool
+    empty = {"customers": c.iloc[0:0], "orders": o.iloc[0:0]}
+    acc = {"customers": {"rows_in": len(c), "rows_out": 0, "dropped": {"missing id": len(c)}},
+           "orders": {"rows_in": len(o), "rows_out": 0, "dropped": {"missing id": len(o)}}}
+    found = _checks(validate(empty, load_schema(), acc))
+    assert ("customers", "*", "empty_output") in found and ("orders", "*", "empty_output") in found
+
+    t = _good(pool)
+    n = len(t["customers"])
+    acc = {"customers": {"rows_in": n + 50, "rows_out": n, "dropped": {"bad date": 50}}}
+    assert ("customers", "*", "too_many_dropped") in _checks(validate(t, load_schema(), acc))
+    acc = {"customers": {"rows_in": n + 50, "rows_out": n, "dropped": {"duplicate": 50}}}   # duplicates are fine
+    assert validate(t, load_schema(), acc).passed

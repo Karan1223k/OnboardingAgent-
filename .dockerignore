@@ -1,0 +1,8 @@
+.env
+.venv
+outputs
+recipes
+data
+kaggle
+.git
+**/__pycache__

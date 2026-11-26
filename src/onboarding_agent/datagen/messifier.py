@@ -64,7 +64,8 @@ class Mess:
 
     tables: dict[str, pd.DataFrame]
     truth: dict[str, pd.DataFrame]
-    rng: np.random.Generator
+    rng: np.random.Generator                       # row-level randomness
+    style: np.random.Generator = None              # client-level style choices (stable across months)
     # which (internal) columns currently hold each of our fields
     cols: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     junk: dict[str, list[str]] = field(default_factory=lambda: {"customers": [], "orders": []})
@@ -85,7 +86,12 @@ class Mess:
         self.damages.append({"name": name, "level": level, **details})
 
     def pick(self, options, p=None):
+        """A per-ROW random choice (differs every month)."""
         return options[int(self.rng.choice(len(options), p=p))]
+
+    def pick_style(self, options):
+        """A per-CLIENT style choice (column names, date styles...): the same every month."""
+        return options[int(self.style.choice(len(options)))]
 
     def rows(self, table: str, share: float) -> np.ndarray:
         """Random row positions covering `share` of the table."""
@@ -152,12 +158,12 @@ def _date_fields(m: Mess):
 def dmg_date_formats(m: Mess):
     """Each date column gets a mix of 2-3 date styles."""
     for table, f in _date_fields(m):
-        formats = list(m.rng.choice(DATE_FORMATS, size=int(m.rng.integers(2, 4)), replace=False))
+        formats = list(m.style.choice(DATE_FORMATS, size=int(m.style.integers(2, 4)), replace=False))
         m.date_plan[f"{table}.{f}"] = {
             "formats": formats,
-            "slash_order": m.pick(["DMY", "MDY"]),
+            "slash_order": m.pick_style(["DMY", "MDY"]),
             "two_digit_year": False,
-            "sep": m.pick(["/", ".", "-"]),
+            "sep": m.pick_style(["/", ".", "-"]),
         }
     m.record("date_formats", 2, columns={k: v["formats"] for k, v in m.date_plan.items()})
 
@@ -197,7 +203,7 @@ def dmg_phone_formats(m: Mess):
 def dmg_null_variants(m: Mess):
     """Missing values written in many ways: N/A, null, -, unknown ..."""
     df = m.tables["customers"]
-    styles = list(m.rng.choice(NULL_STYLES, size=3, replace=False))
+    styles = list(m.style.choice(NULL_STYLES, size=3, replace=False))
     touched = {}
     for f in ["email", "phone", "date_of_birth"]:
         empty = df[f] == ""
@@ -221,7 +227,7 @@ def dmg_case_whitespace(m: Mess):
 def dmg_bool_variants(m: Mess):
     """True/False written as Y/N, yes/no, 1/0 ..."""
     pairs = [("Y", "N"), ("yes", "no"), ("1", "0"), ("TRUE", "FALSE"), ("opted in", "opted out")]
-    chosen = [pairs[i] for i in m.rng.choice(len(pairs), size=int(m.rng.integers(1, 3)), replace=False)]
+    chosen = [pairs[i] for i in m.style.choice(len(pairs), size=int(m.style.integers(1, 3)), replace=False)]
     df = m.tables["customers"]
     df["marketing_opt_in"] = [m.pick(chosen)[0 if v == "True" else 1] for v in df["marketing_opt_in"]]
     m.record("bool_variants", 2, column="customers.marketing_opt_in", styles=chosen)
@@ -263,7 +269,7 @@ def dmg_name_last_first(m: Mess):
 def dmg_amount_in_cents(m: Mess):
     """Amounts stored as whole cents/pence: 1234.50 -> 123450."""
     m.amount_plan["cents"] = True
-    m.amount_plan["header_hint"] = bool(m.rng.random() < 0.5)
+    m.amount_plan["header_hint"] = bool(m.style.random() < 0.5)
     m.record("amount_in_cents", 3, column="orders.amount", header_says_cents=m.amount_plan["header_hint"])
 
 
@@ -285,9 +291,9 @@ def dmg_country_names(m: Mess):
 def dmg_id_formats(m: Mess):
     """Ids written differently: C12346 -> 12346 / CUST-12346, and differently in each file."""
     styles = {
-        "customers.customer_id": m.pick(["digits", "CUST-", "lower"]),
-        "orders.customer_id": m.pick(["digits", "CUST-", "lower"]),
-        "orders.order_id": m.pick(["digits", "INV-"]),
+        "customers.customer_id": m.pick_style(["digits", "CUST-", "lower"]),
+        "orders.customer_id": m.pick_style(["digits", "CUST-", "lower"]),
+        "orders.order_id": m.pick_style(["digits", "INV-"]),
     }
     for key, style in styles.items():
         table, f = key.split(".")
@@ -338,7 +344,7 @@ def dmg_junk_columns(m: Mess):
             "last_modified_by": lambda: [m.pick(["JS", "AK", "system", "MR", ""]) for _ in range(n)],
             "export_batch": lambda: ["2024-Q3-EXPORT"] * n,
         }
-        for name in m.rng.choice(list(options), size=int(m.rng.integers(1, 3)), replace=False):
+        for name in m.style.choice(list(options), size=int(m.style.integers(1, 3)), replace=False):
             name = str(name)
             df[name] = options[name]()
             m.junk[table].append(name)
@@ -351,8 +357,8 @@ def dmg_junk_columns(m: Mess):
 def dmg_ambiguous_dates(m: Mess):
     """One date column written ONLY as dd/mm/yy: day/month order and century must be worked out."""
     options = [f"{t}.{f}" for t, f in _date_fields(m)]
-    key = m.pick(options)
-    m.date_plan[key] = {"formats": ["slash"], "slash_order": "DMY", "two_digit_year": True, "sep": m.pick(["/", "."])}
+    key = m.pick_style(options)
+    m.date_plan[key] = {"formats": ["slash"], "slash_order": "DMY", "two_digit_year": True, "sep": m.pick_style(["/", "."])}
     m.record("ambiguous_dates", 4, column=key, truth="day-first, 2-digit years")
 
 
@@ -366,7 +372,7 @@ def dmg_decimal_comma(m: Mess):
 
 def dmg_missing_required_column(m: Mess):
     """A required column is simply not in the export. Correct behaviour: notice and ask."""
-    key = m.pick(["customers.signup_date", "orders.status"])
+    key = m.pick_style(["customers.signup_date", "orders.status"])
     table, f = key.split(".")
     m.tables[table] = m.tables[table].drop(columns=[f])
     m.cols[table][f] = []
@@ -446,10 +452,10 @@ def _rename_and_shuffle(m: Mess) -> dict[str, dict[str, str]]:
             else:
                 key = "amount_cents" if col == "amount" and m.amount_plan.get("header_hint") else col
                 choices = [s for s in SYNONYMS[table][key] if s not in used]
-                new = m.pick(choices)
+                new = m.pick_style(choices)
             used.add(new)
             mapping[col] = new
-        m.tables[table] = df.rename(columns=mapping)[[mapping[c] for c in m.rng.permutation(df.columns)]]
+        m.tables[table] = df.rename(columns=mapping)[[mapping[c] for c in m.style.permutation(df.columns)]]
         renames[table] = mapping
     return renames
 
@@ -458,7 +464,7 @@ def apply_damages(m: Mess, level: int) -> None:
     chosen = set()
     for lvl in range(2, level + 1):
         pool = LEVEL_POOLS[lvl]
-        chosen |= {pool[i] for i in m.rng.choice(len(pool), size=HOW_MANY[lvl], replace=False)}
+        chosen |= {pool[i] for i in m.style.choice(len(pool), size=HOW_MANY[lvl], replace=False)}
     for step in ORDER:
         if step == "render":
             _render(m)
@@ -472,16 +478,28 @@ def apply_damages(m: Mess, level: int) -> None:
 
 def make_client(truth_customers: pd.DataFrame, truth_orders: pd.DataFrame, out_dir: Path,
                 client_id: str, split: str, level: int, seed: int,
-                n_customers: int = 1000, n_orders: int = 5000) -> dict:
-    """Sample one client from the pool, damage it, and save messy files + truth + answer key."""
+                n_customers: int = 1000, n_orders: int = 5000, sample_seed: int | None = None) -> dict:
+    """Sample one client from the pool, damage it, and save messy files + truth + answer key.
+
+    `sample_seed` makes "next month's file" from the same client: different rows, but exactly the
+    same damage (the damage choices come from `seed`, which is advanced exactly as in the original).
+    """
     rng = np.random.default_rng(seed)
-    cust = truth_customers.iloc[np.sort(rng.choice(len(truth_customers), size=n_customers, replace=False))]
-    orders = truth_orders[truth_orders["customer_id"].isin(cust["customer_id"])]
-    if len(orders) > n_orders:
-        orders = orders.iloc[np.sort(rng.choice(len(orders), size=n_orders, replace=False))]
+
+    def sample(r):
+        cust = truth_customers.iloc[np.sort(r.choice(len(truth_customers), size=n_customers, replace=False))]
+        orders = truth_orders[truth_orders["customer_id"].isin(cust["customer_id"])]
+        if len(orders) > n_orders:
+            orders = orders.iloc[np.sort(r.choice(len(orders), size=n_orders, replace=False))]
+        return cust, orders
+
+    cust, orders = sample(rng)
+    if sample_seed is not None:
+        cust, orders = sample(np.random.default_rng(sample_seed))
     truth = {"customers": cust.reset_index(drop=True), "orders": orders.reset_index(drop=True)}
 
-    m = Mess(tables={k: v.copy() for k, v in truth.items()}, truth=truth, rng=rng)
+    m = Mess(tables={k: v.copy() for k, v in truth.items()}, truth=truth, rng=rng,
+             style=np.random.default_rng(seed + 7_000_000))
     apply_damages(m, level)
     renames = _rename_and_shuffle(m)
 
@@ -543,3 +561,47 @@ def make_all_clients(truth_customers: pd.DataFrame, truth_orders: pd.DataFrame, 
                                 seed=cfg["seed"] * 1000 + i,
                                 n_customers=c["customers_per_client"], n_orders=c["orders_per_client"]))
     return keys
+
+
+def make_next_month(truth_customers: pd.DataFrame, truth_orders: pd.DataFrame, client_dir: Path, out_dir: Path,
+                    drift: bool = False, n_customers: int = 1000, n_orders: int = 5000) -> dict:
+    """Next month's export from an existing client: new rows, same mess.
+
+    drift=True: the client also changed its export: one column gets a new name (as happens in real life),
+    so last month's recipe no longer fits and must be caught, not silently misapplied.
+    """
+    from onboarding_agent.common import read_csv_raw, read_json
+    old = read_json(client_dir / "answer_key.json")
+    key = make_client(truth_customers, truth_orders, out_dir, old["client_id"], old["split"], old["level"],
+                      seed=old["seed"], n_customers=n_customers, n_orders=n_orders, sample_seed=old["seed"] + 500_000)
+    # same client, same export format: reuse last month's column names and order
+    for table in ["customers", "orders"]:
+        df = read_csv_raw(out_dir / f"{table}.csv")
+        rename = {}
+        for f, cols in key["mapping"][table].items():
+            for new_c, old_c in zip(cols, old["mapping"][table][f]):
+                rename[new_c] = old_c
+        df = df.rename(columns=rename)
+        extra = [c for c in df.columns if c not in rename.values()]
+        missing_junk = [c for c in old["junk_columns"][table] if c not in df.columns]
+        for new_c, old_c in zip([c for c in extra], missing_junk):
+            df = df.rename(columns={new_c: old_c})
+        order = [c for c in read_csv_raw(client_dir / f"{table}.csv").columns if c in df.columns]
+        df[order + [c for c in df.columns if c not in order]].to_csv(out_dir / f"{table}.csv", index=False)
+    key["mapping"] = old["mapping"]
+    key["junk_columns"] = {t: [c for c in read_csv_raw(out_dir / f"{t}.csv").columns
+                               if c not in {x for cs in old["mapping"][t].values() for x in cs}]
+                           for t in ["customers", "orders"]}
+    key["month"] = "next"
+    write_json(out_dir / "answer_key.json", key)
+
+    if drift:
+        df = read_csv_raw(out_dir / "customers.csv")
+        field = next(f for f in ["date_of_birth", "email", "phone"] if key["mapping"]["customers"][f])
+        old_col = key["mapping"]["customers"][field][0]
+        new_col = old_col + "_v2"
+        df.rename(columns={old_col: new_col}).to_csv(out_dir / "customers.csv", index=False)
+        key["mapping"]["customers"][field] = [new_col]
+        key["drift"] = {"table": "customers", "field": field, "old_column": old_col, "new_column": new_col}
+        write_json(out_dir / "answer_key.json", key)
+    return key

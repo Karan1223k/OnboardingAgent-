@@ -41,8 +41,11 @@ def _accounting(messy: dict, tables: dict, ai_report: dict) -> dict:
     return acc
 
 
-def run_ai(client_dir: Path, out_dir: Path, llm: LLM, mode: str) -> dict:
-    """Run one client through the one-shot AI ('one_shot') or the full agent ('agent')."""
+def run_ai(client_dir: Path, out_dir: Path, llm: LLM, mode: str, human=None) -> dict:
+    """Run one client through the one-shot AI ('one_shot') or the full agent ('agent').
+
+    `human`: anything with .answer(question) -> dict. Default: SimulatedHuman (answers from the
+    answer key, for scoring). The `oa onboard` command passes a real person at the terminal."""
     from onboarding_agent.systems import read_messy, _save
 
     schema = load_schema()
@@ -61,7 +64,7 @@ def run_ai(client_dir: Path, out_dir: Path, llm: LLM, mode: str) -> dict:
         # 2. ask the human (agent only)
         answers, waivers = [], set()
         if mode == "agent" and plan["questions"]:
-            human = SimulatedHuman(read_json(client_dir / "answer_key.json"))
+            human = human or SimulatedHuman(read_json(client_dir / "answer_key.json"))
             answers = [human.answer(q) for q in plan["questions"]]
             waivers = {a["waive"] for a in answers if a["waive"]}
         write_json(out_dir / "answers.json", answers)

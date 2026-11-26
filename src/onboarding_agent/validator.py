@@ -14,6 +14,8 @@ Checks:
   unique            the same id appears more than once
   foreign_key       an order points to a customer that doesn't exist
   row_accounting    rows in != rows out + rows dropped (something disappeared silently)
+  empty_output      every row was dropped
+  too_many_dropped  >2% of rows dropped for reasons other than duplicates (dropping data needs a human)
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from onboarding_agent.cleaners import COUNTRIES, EMAIL_RE
 PHONE_RE = re.compile(r"^\+[1-9]\d{7,14}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MONEY_RE = re.compile(r"^-?\d+(\.\d{1,2})?$")
+MAX_DROP_SHARE = 0.02   # more than 2% of rows dropped (not as duplicates) = error
 
 
 @dataclass
@@ -197,6 +200,19 @@ def validate(tables: dict[str, pd.DataFrame], schema: dict, accounting: dict | N
             report.issues.append(Issue(tname, "*", "row_accounting", abs(acc["rows_in"] - acc["rows_out"] - dropped),
                                        message=f"rows in {acc['rows_in']} != rows out {acc['rows_out']} "
                                                f"+ dropped {dropped}: rows disappeared without a reason"))
+    # dropping data is a human decision: an empty table, or many rows dropped for reasons other than
+    # duplicates, fails even when every dropped row has a reason (lesson from dev client_04, see docs/06)
+    for tname, acc in (accounting or {}).items():
+        if acc["rows_in"] and acc["rows_out"] == 0:
+            report.issues.append(Issue(tname, "*", "empty_output", acc["rows_in"],
+                                       message="every row was dropped; keep rows and leave unparseable values empty"))
+            continue
+        other = {r: n for r, n in acc.get("dropped", {}).items() if "dup" not in r.lower() and n}
+        if acc["rows_in"] and sum(other.values()) > MAX_DROP_SHARE * acc["rows_in"]:
+            report.issues.append(Issue(tname, "*", "too_many_dropped", sum(other.values()),
+                                       message=f"{sum(other.values())} rows dropped for reasons other than duplicates "
+                                               f"{other}. Only a human may approve dropping data: keep the rows and "
+                                               f"leave values you can't convert empty."))
     for i in report.issues:
         if f"{i.table}.{i.column}" in (waivers or set()) and i.check in ("required", "missing_column"):
             i.severity = "warning"
