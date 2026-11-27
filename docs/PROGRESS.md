@@ -27,14 +27,16 @@ Decisions made along the way:
 - Added `row_match` and `value_acc` metrics: the baseline often can't find the id column, which zeroes a whole table and hid every other result.
 - The baseline matches column names by spelling only (no synonym list), so that it's a true "no understanding" bar.
 
-## Chunk 2: Brain ✅ built (2026-11-26) · final run pending
+## Chunk 2: Brain ✅ done (2026-11-27)
 
 - [x] AI wrapper: Gemini, Ollama, mock; retries, model fallback, cache, usage tracking
 - [x] Planner (+ `parse_plan` checks), simulated human, code writer, repair loop (max 3)
 - [x] Sandbox: static check, isolated process with no secrets, macOS sandbox-exec / Linux unshare
 - [x] Metrics: passed, attempts, questions, asked_missing, invented, inj_obeyed, cost
 - [x] Prompt v2 from dev failures (docs/06-tuning-log.md); validator now fails empty output / mass drops
-- [ ] **Final run: Kaggle, gemma4:26b, dev + test, both AI systems** → then write the results (docs/08)
+- [x] Final run: Kaggle, gemma4:26b, dev + test, both AI systems → docs/08-results.md
+  Test: agent 100% cells, 0% silent errors, 15/15 passed; one-shot 93.3%; baseline 30.7%.
+  Kaggle run 1 failed (Gemma wrote until the context was full); fixed and re-run. After run 2: plan parser hardened (dev client_07).
 
 Decisions: no paid API (the user's choice). Gemini free tier = 20 requests/day/model, so the final run uses Gemma 4 on Kaggle.
 The client files were regenerated once (style vs row randomness split, for recipes); the old partial Gemini runs
@@ -47,4 +49,4 @@ are archived in outputs/archive (on the earlier files).
 - [x] Dockerfile (not tested: Docker isn't installed)
 - [ ] A real `oa onboard` demo with an AI (needs Gemini quota or the Kaggle model)
 
-79 tests passing.
+82 tests passing.

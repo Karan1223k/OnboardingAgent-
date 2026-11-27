@@ -206,3 +206,15 @@ def test_unusable_plan_answer_is_removed_from_cache(monkeypatch, tmp_path):
         make_plan(m, {"customers": __import__("pandas").DataFrame(), "orders": __import__("pandas").DataFrame()},
                   {"tables": {}})
     assert not list(tmp_path.rglob("*.json"))
+
+
+def test_plan_accepts_one_date_order_for_all_fields():
+    # Kaggle run 2, dev client_07: Gemma wrote "date_order": "DMY" instead of a dict
+    from onboarding_agent.ai.planner import parse_plan
+    from onboarding_agent.common import load_schema
+    import pandas as pd
+    schema = load_schema()
+    messy = {"customers": pd.DataFrame(columns=["a"]), "orders": pd.DataFrame(columns=["b"])}
+    plan, fixes = parse_plan({"settings": {"date_order": "dmy"}, "mapping": "oops"}, schema, messy)
+    assert set(plan["settings"]["date_order"].values()) == {"DMY"}
+    assert any("one value" in f for f in fixes)

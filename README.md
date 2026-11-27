@@ -11,7 +11,7 @@ fixes its own mistakes, and asks a human only about real doubts.
 | Chunk | What | Status |
 |---|---|---|
 | 1. Foundation | schema, fake clients + answer keys, profiler, validator, helper library, no-AI baseline, scoring | ✅ done |
-| 2. Brain | AI planning + code writing, sandbox, repair loop, 3-way scoring | ✅ built · final run on Kaggle (Gemma 4) pending |
+| 2. Brain | AI planning + code writing, sandbox, repair loop, 3-way scoring | ✅ done · final run on Kaggle (Gemma 4) |
 | 3. Product | `oa onboard` / `oa monthly`, HTML report, SQLite loading, recipes + drift check, Docker | ✅ built |
 
 Details and decisions are in [docs/PROGRESS.md](docs/PROGRESS.md).
@@ -28,7 +28,7 @@ uv run oa profile data/clients/client_08/customers.csv   # see what the AI will 
 uv run oa run baseline --split all        # clean every client with the no-AI baseline
 uv run oa score baseline --split all      # score it against the answer keys
 uv run oa validate outputs/baseline/client_08            # what's wrong with one output
-uv run pytest                             # 79 tests, ~10 s
+uv run pytest                             # 82 tests, ~10 s
 
 # the AI agent (Chunk 2) and the product (Chunk 3)
 uv run oa run agent --ai mock --split dev # whole pipeline offline with the mock AI (free)
@@ -37,14 +37,17 @@ uv run oa make-next-month 8 && uv run oa monthly data/next_month/client_08 --cli
 ```
 Running the full experiment on a free GPU: [kaggle/README.md](kaggle/README.md).
 
-## Results so far (no AI yet)
+## Results (15 unseen test clients, Gemma 4 26B on a free Kaggle GPU)
 
-| System | Mapping | Cell accuracy | Silent errors |
-|---|---|---|---|
-| Oracle (reads the answer key; proves everything is fixable) | 100% | 100% | 0% |
-| Baseline, no AI (test clients) | 65.7% | 34.1% | 4.4% |
+| System | Mapping | Cell accuracy | Silent errors | Passed validation |
+|---|---|---|---|---|
+| Baseline, no AI (spelling match) | 60.0% | 30.7% | 1.8% | n/a |
+| AI one-shot (same model, no human, no repair) | 100% | 93.3% | 0.0% | 10/15 |
+| **Agent** (asks a human, validates, repairs) | **100%** | **100%** | **0.0%** | **15/15** |
+| Oracle (reads the answer key) | 100% | 100% | 0% | n/a |
 
-What the baseline gets wrong, and why: [docs/04-baseline-oracle-scoring.md](docs/04-baseline-oracle-scoring.md).
+0 invented values, 4/4 missing columns escalated, 0/4 hidden prompt injections obeyed. About 2.3 AI calls and under 3 minutes per client.
+Full results, the dev failures and the limits: [docs/08-results.md](docs/08-results.md).
 
 ## Layout
 
@@ -64,9 +67,9 @@ src/onboarding_agent/
   ai/                       llm (Gemini/Ollama/mock), planner, coder, sandbox, human, agent, prompts
   product.py report.py loader.py recipes.py    onboard / monthly, HTML report, SQLite, recipes
 kaggle/                     notebook + bundle script for the free-GPU run
-tests/                      79 tests
+tests/                      82 tests
 docs/                       00 overview · 01 data · 02 helpers+profiler · 03 validator · 04 scoring
-                            05 AI agent · 06 tuning log · 07 product
+                            05 AI agent · 06 tuning log · 07 product · 08 results
 data/, outputs/             generated (not in git); rebuild with the commands above
 ```
 

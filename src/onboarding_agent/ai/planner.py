@@ -43,18 +43,24 @@ def extract_json(text: str) -> dict:
     return json.loads(text[start:end + 1])
 
 
+def _d(x) -> dict:
+    """The AI's JSON may have the wrong shape anywhere: treat anything that isn't a dict as empty."""
+    return x if isinstance(x, dict) else {}
+
+
 def parse_plan(raw: dict, schema: dict, messy: dict) -> tuple[dict, list[str]]:
     """Check the AI's plan against reality. Returns (clean plan, list of fixes we had to make)."""
     fixes: list[str] = []
     plan = {"mapping": {}, "ignored_columns": {}, "settings": {}, "questions": [], "warnings": []}
     for table, tspec in schema["tables"].items():
         real_cols = list(messy[table].columns)
-        given = (raw.get("mapping") or {}).get(table) or {}
+        given = _d(_d(raw.get("mapping")).get(table))
         entries = {}
         for f in tspec["fields"]:
             e = given.get(f) or {}
             if isinstance(e, list):
                 e = {"columns": e}
+            e = _d(e)
             cols = [c for c in (e.get("columns") or []) if isinstance(c, str)]
             unknown = [c for c in cols if c not in real_cols]
             if unknown:
@@ -75,28 +81,35 @@ def parse_plan(raw: dict, schema: dict, messy: dict) -> tuple[dict, list[str]]:
                 else:
                     owner[c] = f
         plan["mapping"][table] = entries
-        ignored = (raw.get("ignored_columns") or {}).get(table) or []
+        ignored = _d(raw.get("ignored_columns")).get(table) or []
+        ignored = ignored if isinstance(ignored, list) else []
         plan["ignored_columns"][table] = [c for c in ignored if c in real_cols and c not in owner]
 
-    s = raw.get("settings") or {}
+    s = raw.get("settings") if isinstance(raw.get("settings"), dict) else {}
+    order = s.get("date_order")
+    if isinstance(order, str):              # Gemma sometimes writes one value for all dates ("DMY")
+        fixes.append(f"date_order was one value ({order!r}); applied it to every date field")
     dates = {}
     for table, tspec in schema["tables"].items():
         for f, spec in tspec["fields"].items():
             if spec["type"] == "date":
-                v = str((s.get("date_order") or {}).get(f"{table}.{f}", "UNSURE")).upper()
+                v = str(order if isinstance(order, str) else
+                        (order if isinstance(order, dict) else {}).get(f"{table}.{f}", "UNSURE")).upper()
                 dates[f"{table}.{f}"] = v if v in ("DMY", "MDY", "NONE", "UNSURE") else "UNSURE"
     plan["settings"] = {
         "date_order": dates,
         "amount_in_cents": s.get("amount_in_cents", "UNSURE"),
         "decimal_comma": s.get("decimal_comma", "UNSURE"),
     }
-    for i, q in enumerate(raw.get("questions") or [], start=1):
+    qs = raw.get("questions") if isinstance(raw.get("questions"), list) else []
+    for i, q in enumerate(qs, start=1):
         if isinstance(q, dict) and q.get("question"):
             plan["questions"].append({
                 "id": str(q.get("id") or f"q{i}"), "type": str(q.get("type", "other")),
                 "target": str(q.get("target", "")), "question": str(q["question"]), "why": str(q.get("why", "")),
             })
-    plan["warnings"] = [str(w) for w in (raw.get("warnings") or [])]
+    ws = raw.get("warnings") or []
+    plan["warnings"] = [str(w) for w in (ws if isinstance(ws, list) else [ws])]
     return plan, fixes
 
 

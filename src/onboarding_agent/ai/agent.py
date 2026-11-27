@@ -104,6 +104,8 @@ def run_ai(client_dir: Path, out_dir: Path, llm: LLM, mode: str, human=None) -> 
                    warnings=plan["warnings"], plan_fixes=fixes)
     except (AIError, json.JSONDecodeError) as e:
         log.update(status="ai_error", error=str(e)[:500])
+    except Exception as e:  # a bug on our side must not kill the whole run silently (Kaggle run 2, client_07)
+        log.update(status="crashed", error=f"internal error: {type(e).__name__}: {e}"[:500])
     log.update(usage=llm.usage(), seconds=round(time.time() - start, 1))
     write_json(out_dir / "run_log.json", log)
     return log

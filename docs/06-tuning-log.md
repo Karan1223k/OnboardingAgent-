@@ -50,3 +50,10 @@ The prompt is only ~2,000 tokens, so Gemma **kept writing until the context was 
 
 **Interview takeaway:** the cost metrics (tokens = the context size) diagnosed the bug without reading a single
 answer. And the smoke test is cheap insurance: fail in 5 minutes, not after 3 GPU hours.
+
+## After the final run (dev failures only)
+
+| Dev client | What happened | Change |
+|---|---|---|
+| client_07 | Gemma wrote `"date_order": "UNSURE"` (one value). `parse_plan` expected a dict and crashed, so the client produced no output | `parse_plan` accepts the short form and treats any wrongly shaped part as empty; `run_ai` logs internal errors as `crashed` instead of stopping. Re-parsing all 25 cached plans: the other 24 are identical, so test scores are unchanged |
+| client_08 | Pence read as pounds; the validator failed it and nothing was loaded; 3 repairs couldn't fix it because the cause was in the plan | **Not changed yet** (found after the test run). Idea: let a range failure on amounts reopen the cents setting, or ask the human |
