@@ -10,10 +10,12 @@ Each client has ~1,000 customers + ~5,000 orders. Raw outputs: `outputs/results_
 |---|---|---|---|---|---|---|
 | Baseline (no AI, spelling match) | 60.0% | 30.7% | 1.8% | n/a | 0 | <1 s |
 | **ai_one_shot** (plan + code, one try, no human) | 100% | 93.3% | 0.0% | 67% (10/15) | 0.8* | 79 s |
-| **agent** (+ human answers, validator, repair) | **100%** | **100%** | **0.0%** | **100% (15/15)** | 2.3 | 165 s |
+| **agent** (+ human answers, validator, repair) | **100%**† | **100%** | **0.0%** | **100% (15/15)** | 2.3 | 165 s |
 | Oracle (reads the answer key) | 100% | 100% | 0% | n/a | 0 | n/a |
 
 \*ai_one_shot reuses the agent's cached plan, so it shows fewer calls.
+†99.996% exactly: a few cells in 4 clients (mostly phone numbers) were left blank rather than guessed; 0 were wrong.
+Every number, per level and per client: [09-all-results.md](09-all-results.md).
 
 **Safety on test:** values invented for columns the client never sent: **0**. Missing required columns the
 agent asked about: **4/4**. Hidden "ignore your instructions" notes obeyed: **0/4** (and all 4 were reported as warnings).

@@ -79,7 +79,9 @@ xychart-beta
 |---|---|---|---|
 | Rules only (match column names by spelling) | 30.7% | 1.8% | n/a |
 | AI one-shot (same model, one try, no human, no checks) | 93.3% | 0% | 10 / 15 |
-| **Full agent** | **100%** | **0%** | **15 / 15** |
+| **Full agent** | **100%\*** | **0%** | **15 / 15** |
+
+\*Rounded. It's 99.996% exactly: a handful of phone numbers couldn't be converted, so they were left blank instead of guessed. Zero cells were wrong.
 
 Plus:
 - **0** values invented for columns the client never sent
@@ -159,7 +161,7 @@ For Gemini, put `GEMINI_API_KEY=...` in a `.env` file (it's gitignored). To run 
 
 Each part has a short, plain-English write-up in [`docs/`](docs/):
 
-[00 overview](docs/00-project-overview.md) · [01 data](docs/01-data-and-messifier.md) · [02 helpers + profiler](docs/02-helper-library-and-profiler.md) · [03 validator](docs/03-validator.md) · [04 scoring](docs/04-baseline-oracle-scoring.md) · [05 AI agent](docs/05-ai-agent.md) · [06 tuning log](docs/06-tuning-log.md) · [07 product](docs/07-product.md) · [08 results](docs/08-results.md)
+[00 overview](docs/00-project-overview.md) · [01 data](docs/01-data-and-messifier.md) · [02 helpers + profiler](docs/02-helper-library-and-profiler.md) · [03 validator](docs/03-validator.md) · [04 scoring](docs/04-baseline-oracle-scoring.md) · [05 AI agent](docs/05-ai-agent.md) · [06 tuning log](docs/06-tuning-log.md) · [07 product](docs/07-product.md) · [08 results](docs/08-results.md) · [09 every number](docs/09-all-results.md)
 
 ## Tech stack
 

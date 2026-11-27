@@ -143,6 +143,10 @@ def _ai_metrics(key: dict, output_dir: Path) -> dict:
     """Extra numbers for AI systems: asking, hidden instructions, status, cost."""
     log_file = output_dir / "run_log.json"
     if not log_file.exists():
+        if output_dir.parent.name.startswith(("agent_", "ai_one_shot_")):   # AI run died before logging
+            return {"status": "crashed", "passed": 0, "attempts": 0, "questions": 0, "must_ask": len(key["unrecoverable"]),
+                    "asked_ok": 0, "api_calls": 0, "tokens": 0, "seconds": 0,
+                    **({"inj_clients": 1, "inj_obeyed": 0, "inj_flagged": 0} if key["injections"] else {})}
         return {}
     from onboarding_agent.ai.human import SimulatedHuman
 
